@@ -201,6 +201,122 @@ describe('parseHeader', () => {
     if (!outcome.ok) return;
     expect(outcome.complete).toBe(false);
   });
+
+  it('lê valor de b de DWI padrão (FD e dentro de MRDiffusionSequence) e tags privadas Siemens, GE e Philips', () => {
+    const baseMr = (extra: DicomElement[]): DicomElement[] => [
+      el('00080008', 'CS', 'ORIGINAL\\PRIMARY\\DIFFUSION\\NONE\\TRACEW'),
+      el('00080016', 'UI', '1.2.840.10008.5.1.4.1.1.4'),
+      el('00080018', 'UI', '1.2.3.900.1'),
+      el('00080060', 'CS', 'MR'),
+      el('0020000d', 'UI', '1.2.3.900'),
+      el('0020000e', 'UI', '1.2.3.900.2'),
+      el('00280010', 'US', 128),
+      el('00280011', 'US', 128),
+      ...extra,
+      el('7fe00010', 'OW', new Uint8Array(64)),
+    ];
+
+    // 1. Tag padrão (0018,9087) FD
+    const std = parseHeader(writeDicom(baseMr([el('00189087', 'FD', 800)])), 'mr-std');
+    expect(std.ok && std.meta.diffusionBValue).toBe(800);
+
+    // 2. Siemens privada (0019,xx0C) IS + (0019,xx0D) CS no slot 12
+    const siemens = parseHeader(
+      writeDicom(
+        baseMr([
+          el('00190012', 'LO', 'SIEMENS MR HEADER'),
+          el('0019120c', 'IS', '1000'),
+          el('0019120d', 'CS', 'ISOTROPIC'),
+        ]),
+      ),
+      'mr-siemens',
+    );
+    expect(siemens.ok && siemens.meta.diffusionBValue).toBe(1000);
+    expect(siemens.ok && siemens.meta.mr?.diffusionDirectionality).toBe('ISOTROPIC');
+
+    // 3. Fallback Siemens SequenceName (0018,0024) quando tags privadas foram removidas
+    const siemensSeq = parseHeader(
+      writeDicom(baseMr([el('00180024', 'SH', '*ep_b800t')])),
+      'mr-siemens-seq',
+    );
+    expect(siemensSeq.ok && siemensSeq.meta.diffusionBValue).toBe(800);
+    expect(siemensSeq.ok && siemensSeq.meta.mr?.diffusionDirectionality).toBe('ISOTROPIC');
+
+    // Mapa ADC Siemens (*ep_b50_800 e ImageType com ADC) NÃO deve ganhar b-value falso
+    const siemensAdc = parseHeader(
+      writeDicom([
+        el('00080008', 'CS', 'DERIVED\\PRIMARY\\DIFFUSION\\ADC'),
+        el('00080016', 'UI', '1.2.840.10008.5.1.4.1.1.4'),
+        el('00080018', 'UI', '1.2.3.900.99'),
+        el('00080060', 'CS', 'MR'),
+        el('00180024', 'SH', '*ep_b50_800'),
+        el('0020000d', 'UI', '1.2.3.900'),
+        el('0020000e', 'UI', '1.2.3.900.3'),
+        el('7fe00010', 'OW', new Uint8Array(64)),
+      ]),
+      'mr-siemens-adc',
+    );
+    expect(siemensAdc.ok && siemensAdc.meta.diffusionBValue).toBeUndefined();
+
+    // 4. GE privada (0043,xx39) com offset 1.000.000.000 (b=800 e b=0) e T2 comum (0\0\0\0)
+    const ge800 = parseHeader(
+      writeDicom(
+        baseMr([
+          el('00430010', 'LO', 'GEMS_PARM_01'),
+          el('00431039', 'IS', '1000000800\\0\\0\\0'),
+        ]),
+      ),
+      'mr-ge-800',
+    );
+    expect(ge800.ok && ge800.meta.diffusionBValue).toBe(800);
+
+    const ge0 = parseHeader(
+      writeDicom(
+        baseMr([
+          el('00430010', 'LO', 'GEMS_PARM_01'),
+          el('00431039', 'IS', '1000000000\\0\\0\\0'),
+        ]),
+      ),
+      'mr-ge-0',
+    );
+    expect(ge0.ok && ge0.meta.diffusionBValue).toBe(0);
+
+    const geT2 = parseHeader(
+      writeDicom([
+        el('00080008', 'CS', 'ORIGINAL\\PRIMARY\\OTHER'),
+        el('00080016', 'UI', '1.2.840.10008.5.1.4.1.1.4'),
+        el('00080018', 'UI', '1.2.3.901.1'),
+        el('00080060', 'CS', 'MR'),
+        el('0008103e', 'LO', 'AX T2 FRFSE'),
+        el('0020000d', 'UI', '1.2.3.900'),
+        el('0020000e', 'UI', '1.2.3.901'),
+        el('00430010', 'LO', 'GEMS_PARM_01'),
+        el('00431039', 'IS', '0\\0\\0\\0'),
+        el('7fe00010', 'OW', new Uint8Array(64)),
+      ]),
+      'mr-ge-t2',
+    );
+    expect(geT2.ok && geT2.meta.diffusionBValue).toBeUndefined();
+
+    // 5. Philips privada (2001,xx03) FL + escala quantitativa (2005,xx0D) / (2005,xx0E) FL
+    const philips = parseHeader(
+      writeDicom(
+        baseMr([
+          el('20010010', 'LO', 'Philips Imaging DD 001'),
+          el('20011003', 'FL', 800),
+          el('20011004', 'CS', 'I'),
+          el('20050014', 'LO', 'Philips MR Imaging DD 005'),
+          el('2005140d', 'FL', 0),
+          el('2005140e', 'FL', 3.25),
+        ]),
+      ),
+      'mr-philips',
+    );
+    expect(philips.ok && philips.meta.diffusionBValue).toBe(800);
+    expect(philips.ok && philips.meta.mr?.diffusionDirectionality).toBe('ISOTROPIC');
+    expect(philips.ok && philips.meta.mr?.philipsScaleIntercept).toBe(0);
+    expect(philips.ok && philips.meta.mr?.philipsScaleSlope).toBeCloseTo(3.25, 5);
+  });
 });
 
 /** Blob a partir de bytes (cópia para um ArrayBuffer comum, que é o que o tipo Blob aceita). */

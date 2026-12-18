@@ -30,6 +30,7 @@ import { medidaNoPonto } from '../tools/selecao';
 import { autoJanelaCorteAtual, copiarMedidasSelecionadas } from '../tools/utilidadesJanelaEMedidas';
 import { petEmSuv, TETOS_SUV } from '../viewer/exibicaoInicial';
 import {
+  abrirMapaAdcAtivo,
   alternarMaximizado,
   alternarMpr,
   definirFiltroImagemAtivo,
@@ -182,6 +183,9 @@ const ICONES_ESQUEMATICOS: Record<string, string> = {
   'acao:limparMedidas': svgEsquematico(
     '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   ),
+  'acao:mapaAdc': svgEsquematico(
+    '<path d="M4 19h16M5 6c3 8 8 11 14 12"/><circle cx="6.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="12" cy="15.2" r="1.4" fill="currentColor"/><circle cx="18" cy="17.8" r="1.4" fill="currentColor"/>',
+  ),
 
   // Janelas 1 a 6
   'janela:0': svgEsquematico(
@@ -303,6 +307,15 @@ export function listarOpcoesFavoritosMenu(): OpcaoFavoritoMenu[] {
       acao: () => {
         if (estado.pilhaAtiva) void enviarPilhaParaOutraJanela(estado.pilhaAtiva);
       },
+    },
+    {
+      id: 'acao:mapaAdc',
+      rotulo: 'Mapa ADC / DWI sintético',
+      grupo: 'Medidas e ROIs',
+      svg: iconeFavoritoMenu('acao:mapaAdc'),
+      atalho: 'Ctrl+Shift+A',
+      desabilitado: () => estado.pilhaAtiva?.instances[0]?.modality !== 'MR',
+      acao: () => void abrirMapaAdcAtivo(),
     },
     {
       id: 'acao:limparMedidas',
@@ -446,6 +459,15 @@ function montarItens(sobreMedida: boolean): EntradaMenuFlutuante[] {
     'divisor',
     { rotulo: mpr ? 'Sair do MPR' : 'MPR (3 planos)', atalho: 'R', acao: () => void alternarMpr() },
     { rotulo: 'Maximizar / restaurar quadro', atalho: 'F', acao: () => alternarMaximizado() },
+    ...(estado.pilhaAtiva?.instances[0]?.modality === 'MR'
+      ? [
+          {
+            rotulo: 'Mapa ADC / DWI sintético…',
+            atalho: 'Ctrl+Shift+A',
+            acao: () => void abrirMapaAdcAtivo(),
+          } satisfies EntradaMenuFlutuante,
+        ]
+      : []),
     ...(segundaJanelaDisponivel() && !ehJanelaSecundaria() && estado.pilhaAtiva
       ? [
           {

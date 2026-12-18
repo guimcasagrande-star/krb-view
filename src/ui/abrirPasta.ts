@@ -264,6 +264,9 @@ let acaoAbrirZipGlobal: (() => void) | null = null;
 let acaoLimparListaGlobal: (() => void) | null = null;
 let acaoAbrirRecenteGlobal: ((handle: unknown) => void) | null = null;
 let acaoAbrirCandidatosGlobal: ((c: Array<{ path: string; obter(): Promise<File> }>) => void) | null = null;
+let acaoAdicionarEmMemoriaGlobal:
+  | ((c: Array<{ path: string; obter(): Promise<File> }>) => Promise<ResultadoAbertura>)
+  | null = null;
 
 export function dispararAbrirPasta(): void {
   acaoAbrirPastaGlobal?.();
@@ -280,6 +283,20 @@ export function dispararAbrirZip(): void {
 /** Abre arquivos já localizados (ex.: o estudo baixado do PACS), pelo mesmo fluxo de "Abrir pasta". */
 export function dispararAbrirCandidatos(candidatos: Array<{ path: string; obter(): Promise<File> }>): void {
   acaoAbrirCandidatosGlobal?.(candidatos);
+}
+
+/**
+ * Indexa arquivos gerados em memória (ex.: Mapa ADC / DWI sintético derivados) no catálogo atual
+ * e devolve o novo `ResultadoAbertura` assim que a árvore lateral for atualizada.
+ */
+export async function adicionarArquivosEmMemoria(
+  candidatos: Array<{ path: string; obter(): Promise<File> }>,
+  fallbackAnterior?: ResultadoAbertura | null,
+): Promise<ResultadoAbertura> {
+  if (acaoAdicionarEmMemoriaGlobal) {
+    return acaoAdicionarEmMemoriaGlobal(candidatos);
+  }
+  return indexarCandidatos(candidatos, () => {}, fallbackAnterior ?? null);
 }
 
 /** Reabre uma pasta recente (o navegador pede de novo a permissão de leitura, se preciso). */
@@ -452,6 +469,14 @@ export function iniciarAbrirPasta(
   acaoLimparListaGlobal = limparLista;
   acaoAbrirRecenteGlobal = abrirRecente;
   acaoAbrirCandidatosGlobal = (c) => void processar(async () => c);
+  acaoAdicionarEmMemoriaGlobal = async (c) => {
+    const resultado = await indexarCandidatos(c, () => {}, acumulado);
+    acumulado = resultado;
+    mostrarResumo(el.resumo, resultado);
+    atualizarBotaoLimpar();
+    aoConcluir(resultado);
+    return resultado;
+  };
 
   el.botao.addEventListener('click', abrirPastaNativaOuAlternativa);
   el.botaoAlternativo.addEventListener('click', abrirPorEntradaPasta);

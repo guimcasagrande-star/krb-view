@@ -88,8 +88,32 @@ export function textoAngulo(data: DadosAnotacao, alvo: string): string[] | undef
   return [linhaAngulo(s.angle, medidas())];
 }
 
+export interface UnidadeCustomizadaRoi {
+  unidade: string;
+  casasValores?: number;
+}
+
+let resolvedorUnidadeRoi: ((alvo: string) => UnidadeCustomizadaRoi | undefined) | null = null;
+
+export function definirResolvedorUnidadeRoi(
+  fn: (alvo: string) => UnidadeCustomizadaRoi | undefined,
+): void {
+  resolvedorUnidadeRoi = fn;
+}
+
 export function textoRoi(data: DadosAnotacao, alvo: string): string[] | undefined {
-  const linhas = linhasRoi(estatisticas(data, alvo) as EstatisticasRoi | undefined, medidas());
+  let stats = estatisticas(data, alvo) as EstatisticasRoi | undefined;
+  let prefs = medidas();
+  if (stats && !stats.modalityUnit && resolvedorUnidadeRoi) {
+    const custom = resolvedorUnidadeRoi(alvo);
+    if (custom) {
+      stats = { ...stats, modalityUnit: custom.unidade };
+      if (custom.casasValores !== undefined) {
+        prefs = { ...prefs, casasValores: custom.casasValores };
+      }
+    }
+  }
+  const linhas = linhasRoi(stats, prefs);
   const rotulo = data.label?.trim();
   if (!linhas) return rotulo ? [rotulo] : undefined;
   return rotulo ? [rotulo, ...linhas] : linhas;

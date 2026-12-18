@@ -40,6 +40,20 @@ export interface PetMeta {
   philipsActivityConcentrationScaleFactor?: number;
 }
 
+/** Dados de RM/DWI lidos do cabeçalho (incluindo escala quantitativa privada Philips). */
+export interface MrMeta {
+  /** (0018,0024) ex.: '*ep_b800t' em Siemens */
+  sequenceName?: string;
+  /** (0018,0080) em ms */
+  repetitionTimeMs?: number;
+  /** (0018,9073), Siemens (0019,100D) ou Philips (2001,1004): ISOTROPIC, DIRECTIONAL, NONE... */
+  diffusionDirectionality?: string;
+  /** Philips (2005,100E) Scale Slope: PV = FP * SS + SI */
+  philipsScaleSlope?: number;
+  /** Philips (2005,100D) Scale Intercept */
+  philipsScaleIntercept?: number;
+}
+
 /** Cabeçalho de um arquivo DICOM, já convertido para tipos simples. */
 export interface InstanceMeta {
   /** Identificador dado por quem leu o arquivo (caminho relativo, por exemplo). */
@@ -105,6 +119,8 @@ export interface InstanceMeta {
   pixelRepresentation?: number;
   rescaleSlope?: number;
   rescaleIntercept?: number;
+  /** (0028,1054) ex.: '10^-6 mm2/s', 'HU', 'US' */
+  rescaleType?: string;
   windowCenter: number[];
   windowWidth: number[];
 
@@ -115,6 +131,7 @@ export interface InstanceMeta {
   triggerTime?: number;
 
   pet?: PetMeta;
+  mr?: MrMeta;
 }
 
 /** Problema encontrado ao analisar um conjunto de imagens. */

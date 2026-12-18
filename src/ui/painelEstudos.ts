@@ -7,7 +7,7 @@ import { pilhasExibicaoDaSerie } from '../compare/segundaJanelaLogica';
 import { formatDatePtBr } from '../io/dicomTime';
 import type { DicomIndex, SeriesNode, StackNode, StudyNode } from '../io/organize';
 import { criarObservadorMiniaturas, type ObservadorMiniaturas } from './miniaturas';
-import { abrirMenuFlutuante } from './menuFlutuante';
+import { abrirMenuFlutuante, type EntradaMenuFlutuante } from './menuFlutuante';
 import {
   ehJanelaSecundaria,
   enviarPilhaParaOutraJanela,
@@ -16,6 +16,7 @@ import {
 
 export const EVENTO_ABRIR_PILHA = 'abrirPilha';
 export type AbrirPilhaEvento = CustomEvent<StackNode>;
+export const EVENTO_ABRIR_MAPA_ADC = 'abrirMapaAdc';
 
 export const MIME_ARRASTAR_PILHA = 'application/x-visualizador-pilha';
 export const PREFIXO_TEXTO_PILHA = 'visualizador-pilha:';
@@ -144,12 +145,30 @@ function criarLinha(
       }
     });
     envoltorioMini.append(enviar);
+  }
+
+  const ehMr = pilha.instances[0]?.modality === 'MR';
+  if (podeEnviarOutraJanela || ehMr) {
     botao.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      abrirMenuFlutuante(ev.clientX, ev.clientY, [
-        { rotulo: 'Enviar para a outra janela', acao: () => void enviarPilhaParaOutraJanela(pilha) },
-      ]);
+      const itens: EntradaMenuFlutuante[] = [];
+      if (ehMr) {
+        itens.push({
+          rotulo: 'Mapa ADC / DWI sintético…',
+          atalho: 'Ctrl+Shift+A',
+          acao: () => {
+            document.dispatchEvent(new CustomEvent<StackNode>(EVENTO_ABRIR_MAPA_ADC, { detail: pilha }));
+          },
+        });
+      }
+      if (podeEnviarOutraJanela) {
+        itens.push({
+          rotulo: 'Enviar para a outra janela',
+          acao: () => void enviarPilhaParaOutraJanela(pilha),
+        });
+      }
+      if (itens.length > 0) abrirMenuFlutuante(ev.clientX, ev.clientY, itens);
     });
   }
 

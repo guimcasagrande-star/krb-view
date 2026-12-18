@@ -48,6 +48,8 @@ import {
   unidadeDaPilha,
 } from '../pet/provedorSuv';
 import { definirResolvedorSonda } from '../tools/sonda';
+import { definirResolvedorUnidadeRoi } from '../tools/estiloMedidas';
+import { ehPilhaAdc1e6 } from '../dwi/adc';
 import { definirResolvedorVoi, iniciarVoiEsfera, type RespostaResolvedor } from '../tools/voiEsfera';
 import { worldToVoxel } from '../io/geometry';
 import {
@@ -152,6 +154,7 @@ import {
   type OpcoesSincroniaJanelas,
 } from '../compare/segundaJanelaLogica';
 import {
+  EVENTO_ABRIR_MAPA_ADC,
   EVENTO_ABRIR_PILHA,
   extrairDadosPilhaArrastada,
   temPilhaEmArraste,
@@ -2481,8 +2484,11 @@ export function itensMenuPlano(indice: number = ativo): EntradaMenuFlutuante[] {
   const itens: EntradaMenuFlutuante[] = [];
   for (const plano of PLANOS_DO_MENU) {
     if (mprAtivo && plano === 'original') continue;
+    const atalho =
+      plano === 'axial' ? 'A' : plano === 'coronal' ? 'C' : plano === 'sagital' ? 'S' : undefined;
     itens.push({
       rotulo: PLANOS_SLOTS[plano].rotulo,
+      ...(atalho ? { atalho } : {}),
       marcado: slot.planoSlot === plano,
       acao: () => {
         ativarViewport(indice);
@@ -3555,6 +3561,29 @@ export function alternarSincronizacaoZoomPanComparar(): void {
 }
 
 /**
+ * Abre a janela de geração de Mapa ADC e DWI Sintético (`Ctrl+Shift+A`) para o estudo atual.
+ */
+export async function abrirMapaAdcAtivo(pilhaPreferida?: StackNode): Promise<void> {
+  const { abrirDialogoMapaAdc } = await import('../ui/mapaAdc');
+  const pilhaRef = pilhaPreferida ?? slots[ativo]?.pilha ?? estado.pilhaAtiva;
+  abrirDialogoMapaAdc({
+    pilhaReferencia: pilhaRef,
+    obterImageIdDaInstancia: (pilhaAlvo, idxCorte) => {
+      const arquivosAtuais = estado.resultado?.arquivos;
+      if (!arquivosAtuais) return null;
+      const existente = registro.get(pilhaAlvo.id);
+      if (existente) return existente.ids[idxCorte] ?? null;
+      try {
+        const ids = adquirirIds(pilhaAlvo, arquivosAtuais);
+        return ids[idxCorte] ?? null;
+      } catch {
+        return null;
+      }
+    },
+  });
+}
+
+/**
  * Abre o gráfico de Curva Tempo-Intensidade / Perfusão (`Ctrl+Shift+E`) para as ROIs
  * desenhadas no viewport ativo (ou ROI automática no ponto `┼` / centro).
  */
@@ -3841,6 +3870,7 @@ export async function definirLayout(novo: Layout): Promise<void> {
 
 function unidadeDaSerie(stack: StackNode): string {
   if (stack.instances.some((i) => i.modality === 'PT')) return unidadeDaPilha(stack.id);
+  if (ehPilhaAdc1e6(stack)) return '×10⁻⁶ mm²/s';
   return stack.instances.some((i) => i.modality === 'CT') ? 'HU' : '';
 }
 
@@ -3878,6 +3908,11 @@ async function valoresNoPonto(idVp: string, mundo: [number, number, number]) {
     if ('erro' in v) return v;
     const p: [number, number, number] = desl ? [mundo[0] - desl[0], mundo[1] - desl[1], mundo[2] - desl[2]] : mundo;
     const valor = valorNoPonto(v, p);
+    if (ehPilhaAdc1e6(stack)) {
+      return valor === undefined
+        ? 'ADC: fora do volume'
+        : `ADC: ${formatarValor(valor, 0)} ×10⁻⁶ mm²/s`;
+    }
     const un = unidadeDaSerie(stack);
     if (valor === undefined) return `${un || 'Valor'}: fora do volume`;
     const eSuv = un.startsWith('SU');
@@ -4468,8 +4503,40 @@ function criarSlot(indice: number): Slot {
 
 /** Monta a grade (vazia) dentro da área de viewports. Chamar uma vez. */
 export function configurarViewport2d(elementos: ElementosViewport2d): void {
+  document.addEventListener(EVENTO_ABRIR_MAPA_ADC, (e) => {
+    void abrirMapaAdcAtivo((e as CustomEvent<StackNode>).detail);
+  });
   definirResolvedorVoi(volumeParaVoi);
   definirResolvedorSonda(valoresNoPonto);
+  definirResolvedorUnidadeRoi((alvo) => {
+    const limpo = alvo.replace(/^(imageId|volumeId):/, '');
+    for (const [pilhaId, reg] of registro.entries()) {
+      if (idVolumeParaPilha(pilhaId) === limpo || reg.ids.includes(limpo)) {
+        const slot = slots.find((s) => s.pilha?.id === pilhaId);
+        let pilha = slot?.pilha ?? null;
+        if (!pilha && estado.resultado) {
+          for (const pac of estado.resultado.index.patients) {
+            for (const est of pac.studies) {
+              for (const ser of est.series) {
+                const achada = ser.stacks.find((st) => st.id === pilhaId);
+                if (achada) {
+                  pilha = achada;
+                  break;
+                }
+              }
+              if (pilha) break;
+            }
+            if (pilha) break;
+          }
+        }
+        if (pilha && ehPilhaAdc1e6(pilha)) {
+          return { unidade: '×10⁻⁶ mm²/s', casasValores: 0 };
+        }
+        return undefined;
+      }
+    }
+    return undefined;
+  });
   definirResolvedorVaso(vasoNoPonto);
   definirResolvedorRecalculoVaso(recalcularVasoDaPilha);
   definirResolvedorCriacaoSegmentacao(async (pilhaId) => {

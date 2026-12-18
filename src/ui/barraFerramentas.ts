@@ -101,6 +101,7 @@ import { VELOCIDADES_CINE } from '../viewer/cine';
 import { alternarOverlay } from '../viewer/overlay';
 import {
   abrirCurvaPerfusaoAtiva,
+  abrirMapaAdcAtivo,
   alternarCadeadoRolagemComparar,
   alternarCine,
   alternarMipRotatorio,
@@ -253,6 +254,9 @@ const ICONES_MENU = {
     '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   ),
   perfusao: svgBarra('<path d="M3 19h18M4 16l4-5 4 2 4-7 4 4"/>'),
+  adc: svgBarra(
+    '<path d="M4 19h16M5 6c3 8 8 11 14 12"/><circle cx="6.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="12" cy="15.2" r="1.4" fill="currentColor"/><circle cx="18" cy="17.8" r="1.4" fill="currentColor"/>',
+  ),
   velocidade: svgBarra('<circle cx="12" cy="12" r="8"/><path d="M12 12l4-4M12 7v1"/>'),
 };
 
@@ -1274,8 +1278,15 @@ export function iniciarBarraFerramentas(contentor: HTMLElement): void {
     secaoMenu('Avançadas'),
     ...medidasAvancadas.map(criarItemMedida),
     divisorMenu(),
-    secaoMenu('PET e Perfusão', true),
+    secaoMenu('PET, Difusão e Perfusão', true),
     ...medidasPet.map(criarItemMedida),
+    itemMenu(
+      'Mapa ADC / DWI sintético',
+      'Ctrl+Shift+A',
+      () => void abrirMapaAdcAtivo(),
+      menuMedidas.fechar,
+      ICONES_MENU.adc,
+    ),
     itemMenu(
       'Curva tempo-intensidade',
       'Ctrl+Shift+E',
