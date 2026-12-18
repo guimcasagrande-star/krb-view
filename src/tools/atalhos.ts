@@ -31,6 +31,7 @@ import { selecionarSerieAdjacente } from '../ui/painelEstudos';
 import { alternarOverlay } from '../viewer/overlay';
 import {
   abrirCurvaPerfusaoAtiva,
+  abrirMapaAdcAtivo,
   alternar3d,
   alternarCine,
   alternarLinhasReferencia,
@@ -44,6 +45,9 @@ import {
 
 /** Ações com tecla própria, configuráveis (as ferramentas ficam em FERRAMENTAS_PRIMARIAS). */
 export const ACOES_ATALHO: Array<{ id: string; rotulo: string; tecla: string }> = [
+  { id: 'axial', rotulo: 'Plano Axial no quadro ativo (também Ctrl+Alt+3)', tecla: 'a' },
+  { id: 'coronal', rotulo: 'Plano Coronal no quadro ativo (também Ctrl+Alt+1)', tecla: 'c' },
+  { id: 'sagital', rotulo: 'Plano Sagital no quadro ativo (também Ctrl+Alt+2)', tecla: 's' },
   { id: 'overlay', rotulo: 'Mostrar/esconder texto nos cantos (também F12)', tecla: 'o' },
   { id: 'layout', rotulo: 'Alternar layout (1x1, 1x2, 2x2)', tecla: 'f4' },
   { id: 'mpr', rotulo: 'Entrar/sair do MPR (também F2)', tecla: 'r' },
@@ -57,13 +61,14 @@ export function teclaDaAcao(id: string): string {
 const LINHAS_AJUDA: Array<[string, string]> = [
   ['Ctrl+O / Ctrl+Shift+O', 'Abrir arquivo(s) DICOM / Abrir pasta DICOM (padrão RadiAnt)'],
   ['Ctrl+F', 'Buscar e baixar exames no PACS'],
-  ['B (ou S) · W · M (ou H) · Z', 'Passar cortes · Janela/nível · Pan (mover) · Zoom (padrão RadiAnt)'],
+  ['B · W · M (ou H) · Z', 'Passar cortes · Janela/nível · Pan (mover) · Zoom'],
   ['Ctrl++ / Ctrl+-', 'Aproximar / afastar o zoom do quadro ativo'],
-  ['L (ou D) · E · P · A · C · Y', 'Distância · ROI elíptica · ROI mão livre · Ângulo · Cobb · Seta (padrão RadiAnt)'],
+  ['L (ou D) · E · P · Y', 'Distância · ROI elíptica · ROI mão livre · Seta'],
   ['G · Q · N · K · V · T · U · J', 'Ortogonal · Proporção · Estenose · Desvio · Âng. eixo · Polilinha · VOI 3D · Lesão PET'],
+  ['Ctrl+Shift+A · Ctrl+Shift+E', 'Gerar Mapa ADC / DWI sintético · Curva tempo-intensidade (perfusão)'],
   ['X · I', '┼ Localizar ponto sincronizado · ⟲ Girar plano oblíquo'],
   ['F2 (ou R) · F3', 'Entrar/sair do MPR 3D · Abrir/fechar Reconstrução 3D (padrão RadiAnt)'],
-  ['Ctrl+Alt+1 / 2 / 3', 'Mudar para plano Coronal (1), Sagital (2) ou Axial (3) (padrão RadiAnt)'],
+  ['A · C · S (ou Ctrl+Alt+3 / 1 / 2)', 'Mudar quadro ativo para plano Axial (A), Coronal (C) ou Sagital (S)'],
   ['F4 · F5', 'Alternar grade (1x1, 1x2, 2x2) · Ligar/desligar sincronização entre séries (padrão RadiAnt)'],
   ['F11 (ou Ctrl+I)', 'Inverter preto e branco / negativo (padrão RadiAnt)'],
   ['F12 (ou O) · Ctrl+F12', 'Mostrar/esconder texto nos cantos · Mostrar/esconder linhas de referência'],
@@ -231,6 +236,11 @@ export function iniciarAtalhos(): void {
         void aplicarZoomFator(1 / 1.18);
         return;
       }
+      if (k === 'a' && e.shiftKey) {
+        e.preventDefault();
+        void abrirMapaAdcAtivo();
+        return;
+      }
       if (k === 'e' && e.shiftKey) {
         e.preventDefault();
         void abrirCurvaPerfusaoAtiva();
@@ -312,6 +322,21 @@ export function iniciarAtalhos(): void {
     }
 
     const tecla = e.key.toLowerCase();
+    if (tecla === teclaDaAcao('axial')) {
+      e.preventDefault();
+      void selecionarPlanoOrtogonalAtivo('axial');
+      return;
+    }
+    if (tecla === teclaDaAcao('coronal')) {
+      e.preventDefault();
+      void selecionarPlanoOrtogonalAtivo('coronal');
+      return;
+    }
+    if (tecla === teclaDaAcao('sagital')) {
+      e.preventDefault();
+      void selecionarPlanoOrtogonalAtivo('sagital');
+      return;
+    }
     if (tecla === teclaDaAcao('overlay')) {
       alternarOverlay();
       return;

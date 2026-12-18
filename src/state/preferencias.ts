@@ -127,7 +127,11 @@ export interface PrefsGerais {
   linksRapidos: LinkRapido[];
   /** IDs dos itens opcionais ocultados na barra de ferramentas superior. */
   barraSuperiorOcultos: string[];
+  /** Versão do esquema de padrões para migrar defaults alterados sem apagar o resto das preferências. */
+  versaoPadroes: number;
 }
+
+export const VERSAO_PADROES_ATUAL = 2;
 
 export const MEDIDAS_PADRAO: PrefsMedidas = {
   cor: '#38bdf8',
@@ -144,7 +148,7 @@ export const MEDIDAS_PADRAO: PrefsMedidas = {
   volumeElipsoideAuto: true,
 };
 
-export const INTERACAO_PADRAO: PrefsInteracao = { zoomNoCentro: true, voltarAoScroll: true };
+export const INTERACAO_PADRAO: PrefsInteracao = { zoomNoCentro: true, voltarAoScroll: false };
 
 export const PRESETS_VISUALIZACAO_PADRAO: PresetVisualizacao[] = [
   {
@@ -290,6 +294,7 @@ function copiaPadrao(): PrefsGerais {
     filtroImagemCtPadrao: 0,
     linksRapidos: LINKS_RAPIDOS_PADRAO.map((l) => ({ ...l })),
     barraSuperiorOcultos: [],
+    versaoPadroes: VERSAO_PADROES_ATUAL,
   };
 }
 
@@ -325,9 +330,13 @@ export function sanear(bruto: unknown): PrefsGerais {
     if (typeof roi[k] === 'boolean') pm.roi[k] = roi[k] as boolean;
   }
 
+  const versaoSalva = typeof b.versaoPadroes === 'number' ? b.versaoPadroes : 1;
+
   const it = (b.interacao ?? {}) as Record<string, unknown>;
   if (typeof it.zoomNoCentro === 'boolean') p.interacao.zoomNoCentro = it.zoomNoCentro;
-  if (typeof it.voltarAoScroll === 'boolean') p.interacao.voltarAoScroll = it.voltarAoScroll;
+  if (versaoSalva >= 2 && typeof it.voltarAoScroll === 'boolean') {
+    p.interacao.voltarAoScroll = it.voltarAoScroll;
+  }
 
   const tl = (b.telas ?? {}) as Record<string, unknown>;
   p.telas.gradePrincipal = gradeValida(tl.gradePrincipal, p.telas.gradePrincipal);
@@ -385,11 +394,22 @@ export function sanear(bruto: unknown): PrefsGerais {
     for (const [nome, tecla] of Object.entries(b.atalhos as Record<string, unknown>)) {
       if (typeof tecla === 'string' && tecla.length >= 1 && tecla.length <= 12) p.atalhos[nome] = tecla.toLowerCase();
     }
+    if (versaoSalva < 2) {
+      for (const [nome, tecla] of Object.entries(p.atalhos)) {
+        if (!nome.startsWith('acao:') && (tecla === 'a' || tecla === 'c' || tecla === 's')) {
+          delete p.atalhos[nome];
+        }
+      }
+    }
   }
 
   if (b.mouse && typeof b.mouse === 'object') {
     for (const [botao, nome] of Object.entries(b.mouse as Record<string, unknown>)) {
       if (typeof nome === 'string' && nome.length <= 40) p.mouse[botao] = nome;
+    }
+    // Na migração v1 -> v2, o padrão do botão do meio passou de Pan para Janela/nível (WindowLevel).
+    if (versaoSalva < 2 && p.mouse.meio === 'Pan') {
+      delete p.mouse.meio;
     }
   }
 

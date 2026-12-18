@@ -75,15 +75,15 @@ export const FERRAMENTAS_PRIMARIAS: FerramentaPrimaria[] = [
   { nome: ZoomTool.toolName, rotulo: 'Zoom', tecla: 'z', categoria: 'navegacao' },
   { nome: FERRAMENTA_LOCALIZADOR_3D, rotulo: '┼ Localizar', tecla: 'x', categoria: 'navegacao' },
   { nome: NOME_GIRAR_PLANO, rotulo: '⟲ Girar plano', tecla: 'i', categoria: 'navegacao' },
-  { nome: CrosshairsTool.toolName, rotulo: 'Crosshairs', tecla: 'c', apenasMpr: true, categoria: 'navegacao' },
+  { nome: CrosshairsTool.toolName, rotulo: 'Crosshairs', tecla: '', apenasMpr: true, categoria: 'navegacao' },
   { nome: LengthTool.toolName, rotulo: 'Distância', tecla: 'l', categoria: 'medida' },
   { nome: MedidasOrtogonaisTool.toolName, rotulo: 'Medidas ortogonais', tecla: 'g', categoria: 'medida' },
   { nome: EllipsoidVolumeTool.toolName, rotulo: 'Volume elipsoide (3 eixos)', tecla: '', categoria: 'medida' },
   { nome: DesvioLinhaMediaTool.toolName, rotulo: 'Desvio linha média', tecla: 'k', categoria: 'medida' },
   { nome: ProporcaoLinearTool.toolName, rotulo: 'Proporção linear', tecla: 'q', categoria: 'medida' },
   { nome: EstenoseTool.toolName, rotulo: 'Relação de estenose', tecla: 'n', categoria: 'medida' },
-  { nome: AngleTool.toolName, rotulo: 'Ângulo', tecla: 'a', categoria: 'medida' },
-  { nome: AnguloCobbTool.toolName, rotulo: 'Ângulo de Cobb', tecla: 'c', categoria: 'medida' },
+  { nome: AngleTool.toolName, rotulo: 'Ângulo', tecla: '', categoria: 'medida' },
+  { nome: AnguloCobbTool.toolName, rotulo: 'Ângulo de Cobb', tecla: '', categoria: 'medida' },
   { nome: AnguloReferenciaTool.toolName, rotulo: 'Ângulo com eixo', tecla: 'v', categoria: 'medida' },
   { nome: SetaTool.toolName, rotulo: 'Seta', tecla: 'y', categoria: 'medida' },
   { nome: VoiEsferaTool.toolName, rotulo: 'ROI volumétrica', tecla: 'u', categoria: 'medida' },
@@ -156,13 +156,13 @@ export const OPCOES_LATERAIS: OpcaoBotao[] = [
 ];
 
 /**
- * Padrão: esquerdo = passar cortes, direito = zoom, meio = pan, roda = passar cortes,
- * avançar (botão lateral) = distância. As escolhas do usuário (menu 🖱) vêm das preferências.
+ * Padrão: esquerdo = passar cortes, direito = zoom, meio (clique na roda) = janela/nível,
+ * roda = passar cortes, avançar (botão lateral) = distância. As escolhas do usuário vêm das preferências.
  */
 const atribuicao: Record<Botao, string | null> = {
   esquerdo: StackScrollTool.toolName,
   direito: ZoomTool.toolName,
-  meio: PanTool.toolName,
+  meio: WindowLevelTool.toolName,
   roda: StackScrollTool.toolName,
   voltar: null,
   avancar: LengthTool.toolName,
@@ -576,7 +576,6 @@ async function redesenhar(): Promise<void> {
 }
 
 const APELIDOS_TECLAS_SECUNDARIAS: Readonly<Record<string, string>> = {
-  s: StackScrollTool.toolName,
   d: LengthTool.toolName,
   h: PanTool.toolName,
 };

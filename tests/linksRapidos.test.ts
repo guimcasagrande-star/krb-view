@@ -61,3 +61,34 @@ describe('linksRapidos', () => {
     expect(extrairDominioCurto('https://www.mrisafety.com/TMDL_list.php')).toBe('mrisafety.com');
   });
 });
+
+describe('preferências padrão e migração v2 (interação, botão do meio e atalhos A/C/S)', () => {
+  it('mantém ferramenta de medida ativa por padrão (voltarAoScroll = false) e migra JSON v1 antigo', () => {
+    const padrao = sanear({});
+    expect(padrao.interacao.voltarAoScroll).toBe(false);
+    expect(padrao.versaoPadroes).toBe(2);
+
+    // JSON salvo na v1 (sem versaoPadroes) migra voltarAoScroll -> false, limpa mouse.meio='Pan' e libera a/c/s
+    const migrado = sanear({
+      interacao: { zoomNoCentro: false, voltarAoScroll: true },
+      mouse: { meio: 'Pan', direito: 'Zoom' },
+      atalhos: { Angle: 'a', CobbAngleCustom: 'c', Length: 'l' },
+    });
+    expect(migrado.interacao.zoomNoCentro).toBe(false);
+    expect(migrado.interacao.voltarAoScroll).toBe(false);
+    expect(migrado.mouse.meio).toBeUndefined();
+    expect(migrado.mouse.direito).toBe('Zoom');
+    expect(migrado.atalhos.Angle).toBeUndefined();
+    expect(migrado.atalhos.CobbAngleCustom).toBeUndefined();
+    expect(migrado.atalhos.Length).toBe('l');
+
+    // Na v2, se o usuário explicitamente ligar voltarAoScroll ou escolher Pan, a escolha é preservada
+    const escolhidoV2 = sanear({
+      versaoPadroes: 2,
+      interacao: { voltarAoScroll: true },
+      mouse: { meio: 'Pan' },
+    });
+    expect(escolhidoV2.interacao.voltarAoScroll).toBe(true);
+    expect(escolhidoV2.mouse.meio).toBe('Pan');
+  });
+});
